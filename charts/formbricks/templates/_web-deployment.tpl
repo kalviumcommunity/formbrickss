@@ -176,6 +176,10 @@ spec:
           {{- end }}
           {{- end }}
           env:
+            {{- if not (hasKey .Values.deployment.env "HOSTNAME") }}
+            - name: HOSTNAME
+              value: "0.0.0.0"
+            {{- end }}
             {{- if eq .Values.upgrade.mode "online" }}
             - name: FORMBRICKS_UPGRADE_MODE
               value: online

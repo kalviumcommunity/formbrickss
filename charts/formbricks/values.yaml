@@ -819,7 +819,8 @@ ingress:
       paths:
         - path: /
           pathType: "Prefix"
-          serviceName: "formbricks"
+          # Defaults to the chart-generated Service name (<release>-formbricks) when empty.
+          serviceName: ""
   annotations: {} # Ingress annotations
 
 ##########################################################
