@@ -81,5 +81,40 @@ describe("Domain Utils", () => {
       });
       expect(isRequestFromPublicDomain(request)).toBe(true);
     });
+
+    test("should match Host headers case-insensitively", () => {
+      process.env.PUBLIC_URL = "https://example.com";
+      const request = new NextRequest("https://example.com", {
+        headers: {
+          host: "Example.COM",
+        },
+      });
+      expect(isRequestFromPublicDomain(request)).toBe(true);
+    });
+
+    test("should strip explicit default ports matching PUBLIC_URL protocol", () => {
+      process.env.PUBLIC_URL = "https://example.com";
+      const httpsRequest = new NextRequest("https://example.com", {
+        headers: {
+          host: "example.com:443",
+        },
+      });
+      expect(isRequestFromPublicDomain(httpsRequest)).toBe(true);
+
+      process.env.PUBLIC_URL = "http://example.com";
+      const httpRequest = new NextRequest("http://example.com", {
+        headers: {
+          host: "example.com:80",
+        },
+      });
+      expect(isRequestFromPublicDomain(httpRequest)).toBe(true);
+
+      const mismatchedPortRequest = new NextRequest("http://example.com", {
+        headers: {
+          host: "example.com:443",
+        },
+      });
+      expect(isRequestFromPublicDomain(mismatchedPortRequest)).toBe(false);
+    });
   });
 });

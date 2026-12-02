@@ -3,8 +3,16 @@
 // HTTP/worker shutdown sequence. Recheck this adapter whenever the pinned Next version changes.
 const { createServer } = require("node:http");
 const { readFileSync } = require("node:fs");
+const { isIP } = require("node:net");
 const { join } = require("node:path");
 const { shutdown } = require("./shutdown.js");
+
+// Container runtimes (e.g. Kubernetes) often populate HOSTNAME with the pod or container name.
+// Bind to HOSTNAME only when it is an explicit IP literal; otherwise listen on all interfaces.
+const resolveListenHostname = (rawHostname) => {
+  const trimmed = typeof rawHostname === "string" ? rawHostname.trim() : "";
+  return trimmed && isIP(trimmed) !== 0 ? trimmed : "0.0.0.0";
+};
 
 const dir = __dirname;
 const config = JSON.parse(readFileSync(join(dir, ".next/required-server-files.json"), "utf8")).config;
@@ -14,7 +22,7 @@ const { getRequestHandlers } = require("next/dist/server/lib/start-server");
 // eslint-disable-next-line turbo/no-undeclared-env-vars -- Runtime listener setting, not a build input.
 const port = Number.parseInt(process.env.PORT || "3000", 10);
 // eslint-disable-next-line turbo/no-undeclared-env-vars -- Runtime listener setting, not a build input.
-const hostname = process.env.HOSTNAME || "0.0.0.0";
+const hostname = resolveListenHostname(process.env.HOSTNAME);
 const state = (globalThis.formbricksServerLifecycle ??= { draining: false });
 let handlers;
 let stopping;

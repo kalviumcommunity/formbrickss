@@ -54,3 +54,34 @@ test.each(["SIGTERM", "SIGINT"])(
     expect(closeApp).toHaveBeenCalledOnce();
   }
 );
+
+test.each([
+  { rawHostname: undefined, expectedHostname: "0.0.0.0" },
+  { rawHostname: "formbricks-7b9c8d5f4c-abcde", expectedHostname: "0.0.0.0" },
+  { rawHostname: "localhost", expectedHostname: "0.0.0.0" },
+  { rawHostname: "127.0.0.1", expectedHostname: "127.0.0.1" },
+  { rawHostname: "0.0.0.0", expectedHostname: "0.0.0.0" },
+  { rawHostname: "::", expectedHostname: "::" },
+])(
+  "resolves listen hostname for HOSTNAME=$rawHostname -> $expectedHostname",
+  async ({ rawHostname, expectedHostname }) => {
+    const server = { listening: false, on: vi.fn(), listen: vi.fn(), close: vi.fn() };
+    const getRequestHandlers = vi.fn(async () => ({ server: { close: vi.fn() }, upgradeHandler: vi.fn() }));
+    const env = rawHostname === undefined ? {} : { HOSTNAME: rawHostname };
+    runInNewContext(readFileSync(new URL("./server.js", import.meta.url), "utf8"), {
+      __dirname: "/test",
+      process: { env, once: vi.fn(), exit: vi.fn() },
+      formbricksServerLifecycle: { draining: false },
+      require: (name: string) => {
+        if (name === "node:http") return { createServer: () => server };
+        if (name === "node:fs") return { readFileSync: () => '{"config":{}}' };
+        if (name === "next/dist/server/lib/start-server") return { getRequestHandlers };
+        return require(name);
+      },
+    });
+    await vi.waitFor(() => expect(server.listen).toHaveBeenCalledWith(3000, expectedHostname));
+    expect(getRequestHandlers).toHaveBeenCalledWith(
+      expect.objectContaining({ port: 3000, hostname: expectedHostname })
+    );
+  }
+);
